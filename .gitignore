@@ -1,0 +1,7 @@
+# В репозиторий попадает только то, что перечислено здесь
+/*
+!/.gitignore
+!/.github
+!/webapp
+!/prices.py
+webapp/*.tmp

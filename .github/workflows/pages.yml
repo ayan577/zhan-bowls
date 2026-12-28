@@ -1,0 +1,32 @@
+name: Обновить цены и страницу
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Взять последние опубликованные цены как запасные
+        run: curl -sf --max-time 20 "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/prices.json" -o /tmp/p.json && python3 -m json.tool /tmp/p.json > /dev/null && cp /tmp/p.json webapp/prices.json || true
+      - run: python3 prices.py
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: webapp
+      - id: deploy
+        uses: actions/deploy-pages@v4

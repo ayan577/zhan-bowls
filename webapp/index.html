@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ДИТЁ ВАЙБКОДА</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yeseva+One&display=swap">
+<style>
+  :root {
+    --ground: #171922; --panel: #232634; --line: #363a4c; --ink: #f3f1ea; --muted: #a9adbf;
+    --legendary: #ffd23f; --epic: #b57bff; --rare: #5aa9ff; --uncommon: #5fd38a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  body { margin: 0; min-height: 100vh; background: var(--ground); color: var(--ink);
+    font: 16px/1.45 -apple-system, system-ui, Roboto, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 16px 16px calc(28px + env(safe-area-inset-bottom)); }
+  h1, h2.tier, .name { font-family: "Yeseva One", Georgia, serif; font-weight: 400; }
+  button, input { font: inherit; color: inherit; }
+  button { background: none; border: 0; padding: 0; cursor: pointer; }
+  a { color: inherit; text-decoration: none; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 12px; }
+
+  .segments { display: flex; background: var(--panel); border-radius: 14px; padding: 4px; }
+  .segments button { flex: 1; min-height: 40px; border-radius: 11px; color: var(--muted); font-size: 15px; font-weight: 600; }
+  .segments [aria-pressed=true] { background: var(--ink); color: var(--ground); }
+
+  #home h1 { font-size: 30px; line-height: 1.1; margin: 22px 0 2px; }
+  h2.tier { font-size: 25px; margin: 34px 0 14px; color: var(--tier); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 14px; }
+  .tile { display: block; text-align: center; transition: transform .15s; }
+  .tile:active { transform: scale(.96); }
+  .art { display: block; border-radius: 22px; padding: 10%;
+    background: color-mix(in srgb, var(--tier) 22%, var(--panel)); }
+  .art img { display: block; width: 100%; height: auto; }
+  .name { display: block; margin-top: 8px; font-size: 18px; line-height: 1.2; }
+  .from { display: block; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .legendary { --tier: var(--legendary); } .epic { --tier: var(--epic); }
+  .rare { --tier: var(--rare); } .uncommon { --tier: var(--uncommon); }
+
+  .back { display: block; min-height: 44px; margin-top: 6px; font-weight: 600; }
+  #art { width: min(62vw, 260px); margin: 14px auto 16px; }
+  #section h1 { font-size: 32px; line-height: 1.1; margin: 0; text-align: center; }
+  .tiername { margin: 4px 0 0; text-align: center; color: var(--tier); font-weight: 600; }
+  h2 { margin: 26px 0 8px; font-size: 17px; }
+  .list { background: var(--panel); border-radius: 16px; padding: 0 16px; }
+  .offer { display: flex; justify-content: space-between; gap: 12px; padding: 13px 0; }
+  .offer + .offer { border-top: 1px solid var(--line); }
+  .offer b { display: block; font-variant-numeric: tabular-nums; }
+  .offer > :last-child { text-align: right; }
+  small, .note { color: var(--muted); font-size: 14px; }
+  small { display: block; }
+  .note { margin: 10px 0 0; }
+
+  .field { display: block; padding: 12px 0; }
+  .field + .field { border-top: 1px solid var(--line); }
+  .field > span { display: block; font-weight: 600; }
+  .field .box { display: flex; align-items: center; gap: 8px; margin: 6px 0 4px; padding: 0 12px;
+    background: var(--ground); border: 1px solid var(--line); border-radius: 12px; }
+  .field .box:focus-within { border-color: var(--ink); }
+  .field input { flex: 1; min-width: 0; height: 46px; background: none; border: 0; outline: 0;
+    font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .field .box i { font-style: normal; color: var(--muted); }
+  #market { margin-bottom: 10px; }
+  @media (max-width: 359px) { .segments button { font-size: 13px; } }
+  @media (prefers-reduced-motion: reduce) { .tile { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="segments" id="currency" role="group" aria-label="Валюта"></div>
+  <section id="home">
+    <h1>ДИТЁ ВАЙБКОДА</h1>
+    <p class="note" id="updated"></p>
+    <div id="tiers"></div>
+  </section>
+  <section id="section" hidden>
+    <button class="back" id="back">← Все модели</button>
+    <div id="art"></div>
+    <h1 id="title" tabindex="-1" style="outline:none"></h1>
+    <p class="tiername" id="tiername"></p>
+    <h2>Флор на маркетах</h2>
+    <div class="list" id="markets"></div>
+    <h2>ТГ-шоп</h2>
+    <div class="list" id="tgshop"></div>
+    <h2>Если продаю я</h2>
+    <div class="segments" id="market" role="group" aria-label="Где продаю"></div>
+    <div class="list" id="calc"></div>
+    <p class="note" id="feenote"></p>
+  </section>
+</main>
+<script src="calc.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
