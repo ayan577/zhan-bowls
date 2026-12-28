@@ -155,6 +155,14 @@ function screen(name) {
   if (hasNativeBack) name === "home" ? tg.BackButton.hide() : tg.BackButton.show();
 }
 
+// Общий обход доходит до модели раз в несколько минут, поэтому открытую обновляем сразу
+async function freshen(name) {
+  const m = await getJson(`${APP.api}/model?${new URLSearchParams({ name })}`).catch(() => null);
+  if (!m || current?.name !== name) return;
+  data.models[data.models.findIndex(x => x.name === name)] = current = m;
+  renderModel();
+}
+
 function openModel(slug, tile, withBackdrop = null) {
   if (!withBackdrop) lastTile = tile;
   fromBackdrop = Boolean(withBackdrop);
@@ -171,6 +179,7 @@ function openModel(slug, tile, withBackdrop = null) {
   $("pick").value = withBackdrop?.name ?? "";
   pickBackdrop();
   screen("section");
+  freshen(current.name);
   scrollTo(0, 0);
   $("title").focus({ preventScroll: true });
 }
