@@ -9,7 +9,7 @@
 <style>
   :root {
     --ground: #171922; --panel: #232634; --line: #363a4c; --ink: #f3f1ea; --muted: #a9adbf;
-    --legendary: #ffd23f; --epic: #b57bff; --rare: #5aa9ff; --uncommon: #5fd38a;
+    --legendary: #ffd23f; --epic: #b57bff; --rare: #5aa9ff; --uncommon: #5fd38a; --common: #cfd3e0;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   [hidden] { display: none !important; }
@@ -28,7 +28,7 @@
 
   #home h1 { font-size: 30px; line-height: 1.1; margin: 22px 0 2px; }
   h2.tier { font-size: 25px; margin: 34px 0 14px; color: var(--tier); }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 14px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 14px; align-items: start; }
   .tile { display: block; text-align: center; transition: transform .15s; }
   .tile:active { transform: scale(.96); }
   .art { display: block; border-radius: 22px; padding: 10%;
@@ -37,7 +37,8 @@
   .name { display: block; margin-top: 8px; font-size: 18px; line-height: 1.2; }
   .from { display: block; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
   .legendary { --tier: var(--legendary); } .epic { --tier: var(--epic); }
-  .rare { --tier: var(--rare); } .uncommon { --tier: var(--uncommon); }
+  .rare { --tier: var(--rare); } .uncommon { --tier: var(--uncommon); } .common { --tier: var(--common); }
+  .percent { display: block; color: var(--tier); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
   .back { display: block; min-height: 44px; margin-top: 6px; font-weight: 600; }
   #art { width: min(62vw, 260px); margin: 14px auto 16px; }
@@ -49,6 +50,7 @@
   .offer + .offer { border-top: 1px solid var(--line); }
   .offer b { display: block; font-variant-numeric: tabular-nums; }
   .offer > :last-child { text-align: right; }
+  .offer > :only-child { text-align: left; }
   small, .note { color: var(--muted); font-size: 14px; }
   small { display: block; }
   .note { margin: 10px 0 0; }
@@ -63,6 +65,18 @@
     font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .field .box i { font-style: normal; color: var(--muted); }
   #market { margin-bottom: 10px; }
+  #view { margin-top: 18px; }
+  #swatches { grid-template-columns: 1fr 1fr 1fr; margin-top: 18px; }
+  .swatch { display: block; aspect-ratio: 1; border-radius: 22px; }
+  #swatches .name { font-size: 15px; }
+  #backdropart { width: min(44vw, 180px); margin: 14px auto 16px; }
+  #backdrop h1 { font-size: 32px; line-height: 1.1; margin: 0; text-align: center; }
+  #backdroppercent { text-align: center; margin-top: 4px; }
+  .search, #pick { width: 100%; min-height: 48px; padding: 0 14px; background: var(--panel); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 14px; font-size: 16px; }
+  .search { margin-top: 18px; }
+  .search::placeholder { color: var(--muted); opacity: 1; }
+  #pair { margin-top: 10px; }
   @media (max-width: 359px) { .segments button { font-size: 13px; } }
   @media (prefers-reduced-motion: reduce) { .tile { transition: none; } }
 </style>
@@ -73,16 +87,35 @@
   <section id="home">
     <h1>ДИТЁ ВАЙБКОДА</h1>
     <p class="note" id="updated"></p>
+    <div class="segments" id="view" role="group" aria-label="Что показать"></div>
     <div id="tiers"></div>
+    <div id="backdrops" hidden>
+      <input class="search" id="search" type="search" placeholder="Название фона, например Black" aria-label="Найти фон" autocomplete="off">
+      <div class="grid" id="swatches"></div>
+      <p class="note" id="nobackdrop" hidden>Такого фона нет. Названия на английском, как в Telegram.</p>
+    </div>
+  </section>
+  <section id="backdrop" hidden>
+    <button class="back" id="backdropback">← Все фоны</button>
+    <span class="swatch" id="backdropart"></span>
+    <h1 id="backdropname" tabindex="-1" style="outline:none"></h1>
+    <p class="note" id="backdroppercent"></p>
+    <h2>Любая модель с этим фоном</h2>
+    <div class="list" id="backdroplots"></div>
+    <h2>Найти модель на этом фоне</h2>
+    <div class="grid" id="backdropmodels"></div>
   </section>
   <section id="section" hidden>
     <button class="back" id="back">← Все модели</button>
     <div id="art"></div>
     <h1 id="title" tabindex="-1" style="outline:none"></h1>
     <p class="tiername" id="tiername"></p>
-    <h2>Флор на маркетах</h2>
+    <h2>Фон</h2>
+    <select id="pick" aria-label="Фон"></select>
+    <div class="list" id="pair" hidden></div>
+    <h2>Флор на маркетах, любой фон</h2>
     <div class="list" id="markets"></div>
-    <h2>ТГ-шоп</h2>
+    <h2>ТГ-шоп, любой фон</h2>
     <div class="list" id="tgshop"></div>
     <h2>Если продаю я</h2>
     <div class="segments" id="market" role="group" aria-label="Где продаю"></div>
@@ -90,7 +123,9 @@
     <p class="note" id="feenote"></p>
   </section>
 </main>
-<script src="calc.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="config.js?v=3"></script>
+<script src="backdrops.js?v=3"></script>
+<script src="calc.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

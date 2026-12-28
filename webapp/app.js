@@ -1,4 +1,4 @@
-const TIERS = { legendary: "Легендарные", epic: "Эпические", rare: "Рарки", uncommon: "Анкоммонки" };
+const TIERS = { legendary: "Легендарные", epic: "Эпические", rare: "Рарки", uncommon: "Анкоммонки", common: "Процентные" };
 const CURRENCIES = ["GRAM", "USDT", "KZT"];
 const SIGN = { GRAM: "GRAM", USDT: "USDT", KZT: "₸" };
 const FIELDS = {
@@ -7,10 +7,9 @@ const FIELDS = {
   hold: "Чистыми на балансе, без вывода",
   out: "Чистыми после вывода на кошелёк",
 };
-const GETGEMS = "https://getgems.io/collection/EQAbgOgbx3V30umIajSOFFawIREVn-VrEW0DQLiTomP4QfJ4?filter=";
 
-const PRICES_URL = "https://zhan-bot.zhan0-bot.workers.dev/prices"; // обновляется каждую минуту
 
+const percentOf = m => `${m.percent.toLocaleString("ru-RU")}%`;
 const $ = id => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
 const inTelegram = Boolean(tg?.initData);
@@ -19,6 +18,7 @@ const saved = key => { try { return localStorage.getItem(key); } catch { return 
 const save = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
 
 let data = null, current = null, lastTile = null;
+let view = "models", backdrop = null, fromBackdrop = false;
 let currency = CURRENCIES.includes(saved("currency")) ? saved("currency") : "GRAM";
 let network = saved("network") === null ? 0.01 : Number(saved("network")) || 0;
 let sale = { market: "mrkt", field: "list", value: 0 }; // value всегда в GRAM
@@ -37,11 +37,13 @@ const parse = text => Math.max(0, Number(text.replace(/\s/g, "").replace(",", ".
 function link(market, model, offer) {
   if (market === "mrkt") return "https://t.me/mrkt/app";
   if (market === "portals") return "https://t.me/portals/market";
-  if (market === "telegram") return offer ? `https://t.me/nft/CreamyBowl-${offer.number}` : null;
-  return GETGEMS + encodeURIComponent(JSON.stringify({
-    sort: "PriceAsc", saleType: "all", q: "", attributes: { Model: [model.name] }, saleMarketplaces: ["getgems"],
-  }));
+  if (market === "telegram") return offer ? `https://t.me/nft/${APP.slug}-${offer.number}` : null;
+  return getgems({ Model: [model.name] }, ["getgems"]);
 }
+// Без списка маркетов Getgems показывает лоты всех сразу: MRKT, Portals, Telegram и свои
+const getgems = (attributes, saleMarketplaces) => `https://getgems.io/collection/${APP.getgems}?filter=` + encodeURIComponent(JSON.stringify({
+  sort: "PriceAsc", saleType: "all", q: "", attributes, saleMarketplaces,
+}));
 function openLink(event) {
   const a = event.target.closest("a");
   if (!a || !inTelegram) return;
@@ -59,13 +61,14 @@ function offerRow(market, model) {
     price = `<b>${show(offer.price)}</b><small>${others(offer.price)}</small>
       <small>выставлено за ${show(r.list)}</small><small>продавец получит ${show(r.hold)}</small>`;
   } else {
-    price = `<small>${offer === null ? "лотов не найдено" : "пока нет данных"}</small>`;
+    price = `<small>${offer === null ? "лотов не найдено" : "цена на маркете"}</small>`;
   }
   const about = offer ? `<small>${offer.stars ? `${offer.stars.toLocaleString("ru-RU")} Stars, ` : ""}${when(offer.seen)}</small>` : "";
   const body = `<span><b>${FEES[market].title}${url ? " ↗" : ""}</b>${about}</span><span>${price}</span>`;
   return url ? `<a class="offer" href="${url}" target="_blank" rel="noopener">${body}</a>` : `<div class="offer">${body}</div>`;
 }
-const art = m => `<span class="art"><img src="img/${m.slug}.webp" alt="" width="512" height="512" loading="lazy"></span>`;
+const paint = b => `background: radial-gradient(circle, ${b.center}, ${b.edge})`;
+const art = (m, b) => `<span class="art"${b ? ` style="${paint(b)}"` : ""}><img src="img/${m.slug}.webp" alt="" width="512" height="512" loading="lazy"></span>`;
 const floor = m => Math.min(...Object.values(m.offers).filter(Boolean).map(o => o.price));
 
 function segments(id, items, active, pick) {
@@ -82,6 +85,7 @@ function renderHome() {
   $("updated").textContent = `Обновлено ${when(data.updated)}. 1 GRAM = ${show(1, "USDT")} = ${rate("KZT") ? rate("KZT").toLocaleString("ru-RU", { maximumFractionDigits: 1 }) + " ₸" : "нет курса"}`;
   if (!$("tiers").children.length) {
     for (const [tier, title] of Object.entries(TIERS)) {
+      if (!data.models.some(m => m.tier === tier)) continue;
       const box = document.createElement("div");
       box.className = tier;
       box.innerHTML = `<h2 class="tier">${title}</h2><div class="grid"></div>`;
@@ -89,7 +93,7 @@ function renderHome() {
         const b = document.createElement("button");
         b.className = "tile";
         b.dataset.slug = m.slug;
-        b.innerHTML = `${art(m)}<span class="name">${m.name}</span><span class="from"></span>`;
+        b.innerHTML = `${art(m)}<span class="name">${m.name}</span>${m.percent ? `<span class="percent">${percentOf(m)}</span>` : ""}<span class="from"></span>`;
         b.onclick = () => openModel(m.slug, b);
         box.lastChild.append(b);
       }
@@ -98,7 +102,7 @@ function renderHome() {
   }
   for (const m of data.models) {
     const min = floor(m);
-    document.querySelector(`[data-slug="${m.slug}"] .from`).textContent = Number.isFinite(min) ? `от ${show(min)}` : "нет лотов";
+    document.querySelector(`#tiers [data-slug="${m.slug}"] .from`).textContent = Number.isFinite(min) ? `от ${show(min)}` : m.offers.portals === undefined ? "цена собирается" : "нет лотов";
   }
 }
 
@@ -146,31 +150,124 @@ function fillCalc(typing) {
   }
 }
 
-function openModel(slug, tile) {
-  lastTile = tile;
+function screen(name) {
+  for (const id of ["home", "backdrop", "section"]) $(id).hidden = id !== name;
+  if (hasNativeBack) name === "home" ? tg.BackButton.hide() : tg.BackButton.show();
+}
+
+function openModel(slug, tile, withBackdrop = null) {
+  if (!withBackdrop) lastTile = tile;
+  fromBackdrop = Boolean(withBackdrop);
   current = data.models.find(m => m.slug === slug);
   const market = Object.keys(FEES).filter(k => current.offers[k])
     .sort((a, b) => current.offers[a].price - current.offers[b].price)[0] || "mrkt";
   sale = { market, field: "buyer", value: current.offers[market]?.price || 0 };
   $("section").className = current.tier;
-  $("art").innerHTML = art(current);
   $("title").textContent = current.name;
-  $("tiername").textContent = `Creamy Bowl, ${TIERS[current.tier].toLowerCase()}`;
+  $("tiername").textContent = `${APP.collection}, ${current.percent ? percentOf(current) : TIERS[current.tier].toLowerCase()}`;
+  $("back").textContent = fromBackdrop ? `← Фон ${withBackdrop.name}` : "← Все модели";
   renderModel();
   renderCalc();
-  $("home").hidden = true;
-  $("section").hidden = false;
-  if (hasNativeBack) tg.BackButton.show();
+  $("pick").value = withBackdrop?.name ?? "";
+  pickBackdrop();
+  screen("section");
   scrollTo(0, 0);
   $("title").focus({ preventScroll: true });
 }
-function goHome() {
-  current = null;
-  $("section").hidden = true;
-  $("home").hidden = false;
-  if (hasNativeBack) tg.BackButton.hide();
+
+// Лоты с фоном. Отвечаем только на последний запрос: пока грузится один фон, могли выбрать другой
+let lotsRequest = 0;
+async function showLots(box, b, model) {
+  const id = ++lotsRequest;
+  $(box).innerHTML = `<div class="offer"><small>Ищу лоты…</small></div>`;
+  const query = new URLSearchParams({ name: b.name, ...(model && { model: model.name }) });
+  const found = await getJson(`${APP.api}/backdrop?${query}`).catch(() => null);
+  if (id !== lotsRequest) return;
+  lots = { box, b, model, found };
+  renderLots();
+}
+let lots = null;
+function row(href, title, about, right) {
+  return `<a class="offer" href="${href}" target="_blank" rel="noopener"><span><b>${title} ↗</b><small>${about}</small></span><span>${right}</span></a>`;
+}
+function renderLots() {
+  if (!lots) return;
+  const { box, b, model, found } = lots;
+  const price = p => `<b>${show(p)}</b><small>${others(p)}</small>`;
+  const all = row(getgems({ ...(model && { Model: [model.name] }), Backdrop: [b.name] }), "Все маркеты",
+    "MRKT, Portals, Getgems и Telegram на одной странице", `<small>открыть</small>`);
+  let html = all;
+  if (!found) html += `<div class="offer"><small>Не удалось загрузить лоты. Подождите минуту и откройте фон ещё раз.</small></div>`;
+  else {
+    if (found.portals) html += row("https://t.me/portals/market", "Portals, минимум", when(found.portals.seen), price(found.portals.price));
+    html += found.telegram.map(l => row(`https://t.me/nft/${APP.slug}-${l.number}`, model ? `ТГ-шоп #${l.number}` : `${l.model} #${l.number}`,
+      `${model ? "" : "ТГ-шоп, "}${when(l.seen)}`, price(l.price))).join("");
+    if (!found.telegram.length) html += `<div class="offer"><small>В ТГ-шопе лотов не нашёл. На других маркетах они могут быть, откройте «Все маркеты».</small></div>`;
+  }
+  $(box).innerHTML = html;
+}
+
+function pickBackdrop() {
+  const b = BACKDROPS.find(x => x.name === $("pick").value);
+  $("art").innerHTML = art(current, b);
+  $("pair").hidden = !b;
+  lots = null;
+  lotsRequest++;
+  if (b) showLots("pair", b, current);
+}
+
+function openBackdrop(name, tile) {
+  lastTile = tile ?? lastTile;
+  backdrop = BACKDROPS.find(b => b.name === name);
+  $("backdropart").style.cssText = paint(backdrop);
+  $("backdropname").textContent = backdrop.name;
+  $("backdroppercent").textContent = `${APP.collection}, фон ${percentOf(backdrop)}`;
+  $("backdropmodels").replaceChildren(...data.models.map(m => {
+    const t = document.createElement("button");
+    t.className = `tile ${m.tier}`;
+    t.innerHTML = `${art(m, backdrop)}<span class="name">${m.name}</span>`;
+    t.onclick = () => { backdropScroll = scrollY; openModel(m.slug, null, backdrop); };
+    return t;
+  }));
+  showLots("backdroplots", backdrop, null);
+  screen("backdrop");
+  scrollTo(0, 0);
+  $("backdropname").focus({ preventScroll: true });
+}
+let backdropScroll = 0;
+
+function goBack() {
+  if (current && fromBackdrop) {
+    current = null;
+    showLots("backdroplots", backdrop, null);
+    screen("backdrop");
+    scrollTo(0, backdropScroll);
+    return;
+  }
+  current = backdrop = lots = null;
+  lotsRequest++;
+  screen("home");
   lastTile?.scrollIntoView({ block: "center" });
   lastTile?.focus({ preventScroll: true });
+}
+
+function setView(v) {
+  view = v;
+  segments("view", [["models", "Модели"], ["backdrops", "Фоны"]], v, setView);
+  $("tiers").hidden = v !== "models";
+  $("backdrops").hidden = v !== "backdrops";
+}
+function renderBackdrops() {
+  const wanted = $("search").value.trim().toLowerCase();
+  const list = BACKDROPS.filter(b => b.name.toLowerCase().includes(wanted));
+  $("swatches").replaceChildren(...list.map(b => {
+    const t = document.createElement("button");
+    t.className = "tile";
+    t.innerHTML = `<span class="swatch" style="${paint(b)}"></span><span class="name">${b.name}</span><span class="from">${percentOf(b)}</span>`;
+    t.onclick = () => data && openBackdrop(b.name, t);
+    return t;
+  }));
+  $("nobackdrop").hidden = list.length > 0;
 }
 
 function setCurrency(c) {
@@ -180,6 +277,7 @@ function setCurrency(c) {
   if (!data) return;
   renderHome();
   if (current) { renderModel(); renderCalc(); }
+  renderLots();
 }
 const getJson = async url => {
   const r = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
@@ -188,10 +286,10 @@ const getJson = async url => {
 };
 async function load() {
   try {
-    data = await getJson(PRICES_URL);
+    data = await getJson(`${APP.api}/prices`);
   } catch {
-    // Живой источник не ответил: при первом открытии берём запасную копию
-    if (!data) data = await getJson("prices.json").catch(() => null);
+    // Живой источник не ответил: при первом открытии берём запасную копию, если она есть
+    if (!data && APP.fallback) data = await getJson(APP.fallback).catch(() => null);
     if (!data) $("updated").textContent = "Не удалось загрузить цены. Проверьте интернет и откройте приложение ещё раз.";
     if (!data) return;
   }
@@ -202,8 +300,15 @@ async function load() {
   }
 }
 
-$("back").onclick = goHome;
-$("back").hidden = hasNativeBack;
+for (const id of ["back", "backdropback"]) {
+  $(id).onclick = goBack;
+  $(id).hidden = hasNativeBack;
+}
+$("pick").replaceChildren(new Option("Любой фон", ""), ...[...BACKDROPS].sort((a, b) => a.name.localeCompare(b.name))
+  .map(b => new Option(`${b.name}, ${percentOf(b)}`, b.name)));
+$("pick").onchange = pickBackdrop;
+$("search").oninput = renderBackdrops;
+$("backdrop").addEventListener("click", openLink);
 $("section").addEventListener("click", openLink);
 if (inTelegram) {
   tg.ready();
@@ -211,10 +316,12 @@ if (inTelegram) {
   if (tg.isVersionAtLeast("6.1")) {
     tg.setHeaderColor("#171922");
     tg.setBackgroundColor("#171922");
-    tg.BackButton.onClick(goHome);
+    tg.BackButton.onClick(goBack);
   }
 }
 setCurrency(currency);
+setView(view);
+renderBackdrops();
 load();
 setInterval(load, 20000);
 document.addEventListener("visibilitychange", () => document.hidden || load());
