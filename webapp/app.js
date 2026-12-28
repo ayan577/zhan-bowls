@@ -85,7 +85,7 @@ function sweetness(m) {
   const gap = lots[1].price - lots[0].price;
   return gap > SWEET.one ? { first: lots[0], next: lots[1], gap, mark: gap > SWEET.two ? "!!" : "!" } : null;
 }
-const markOf = s => `<span class="mark" role="img" aria-label="${s.mark === "!!" ? "Очень большая разница" : "Большая разница"}">${s.mark}</span>`;
+const markOf = s => `<span class="mark${s.mark === "!!" ? " big" : ""}" role="img" aria-label="${s.mark === "!!" ? "Очень большая разница" : "Большая разница"}">${s.mark}</span>`;
 
 let sweetDrawn = "";
 function renderSweet() {
@@ -141,6 +141,7 @@ function renderHome() {
 }
 
 function renderModel() {
+  renderLiquidity();
   const s = sweetness(current);
   $("sweetnote").hidden = !s;
   if (s) $("sweetnote").innerHTML = `${markOf(s)}<span><b class="rainbow">Сладость</b>Самая дешёвая: ${show(s.first.price)}, ${FEES[s.first.market].title}.
@@ -148,6 +149,19 @@ function renderModel() {
     <small>${s.first.market === "portals" ? "У Portals видна только самая дешёвая цена, вторая там может быть почти такой же. " : ""}Перед покупкой откройте маркет и сверьте цены.</small></span>`;
   $("markets").innerHTML = ["mrkt", "portals", "getgems"].map(k => offerRow(k, current)).join("");
   $("tgshop").innerHTML = offerRow("telegram", current);
+}
+
+// Ликвидность: оборот коллекции делим на флор модели плюс 25%
+const LIQUIDITY_EXTRA = 0.25;
+function renderLiquidity() {
+  const min = floor(current), t = data.turnover;
+  const base = min * (1 + LIQUIDITY_EXTRA);
+  $("liquidity").hidden = !(t?.gram > 0 && Number.isFinite(min));
+  if ($("liquidity").hidden) return;
+  const n = t.gram / base;
+  const day = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
+  $("liquidity").innerHTML = `<div class="offer"><span><b>Ликвидность</b><small>Оборот коллекции: ${show(t.gram)}, ${t.from === t.to ? `за ${day(t.to)}` : `${day(t.from)} – ${day(t.to)}`}</small>
+    <small>Флор модели + 25%: ${show(base)}</small></span><span><b class="score">${n.toLocaleString("ru-RU", { maximumFractionDigits: n < 10 ? 2 : 0 })}</b></span></div>`;
 }
 
 function renderCalc() {

@@ -84,6 +84,9 @@
   #sweet .tile { position: relative; }
   .mark { display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 9px; border-radius: 17px; background: #ff3d5a; color: #fff;
     font-size: 21px; font-weight: 800; line-height: 1; }
+  .mark.big { background: #1f6fff; }
+  .score { font-size: 24px; line-height: 1.2; }
+  #liquidity { margin-top: 18px; }
   .tile .mark { position: absolute; top: 8px; right: 8px; z-index: 1; }
   .gap { display: block; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .all { display: block; width: 100%; min-height: 46px; margin-top: 16px; border-radius: 14px; background: var(--panel); font-weight: 600; }
@@ -124,6 +127,7 @@
     <div id="art"></div>
     <h1 id="title" tabindex="-1" style="outline:none"></h1>
     <p class="tiername" id="tiername"></p>
+    <div class="list" id="liquidity" hidden></div>
     <div id="sweetnote" hidden></div>
     <h2>Фон</h2>
     <select id="pick" aria-label="Фон"></select>
@@ -138,9 +142,9 @@
     <p class="note" id="feenote"></p>
   </section>
 </main>
-<script src="config.js?v=5"></script>
-<script src="backdrops.js?v=5"></script>
-<script src="calc.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="config.js?v=6"></script>
+<script src="backdrops.js?v=6"></script>
+<script src="calc.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
