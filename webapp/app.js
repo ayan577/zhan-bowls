@@ -211,9 +211,24 @@ function screen(name) {
 // Общий обход доходит до модели раз в несколько минут, поэтому открытую обновляем сразу
 async function freshen(name) {
   const m = await getJson(`${APP.api}/model?${new URLSearchParams({ name })}`).catch(() => null);
-  if (!m || current?.name !== name) return;
+  if (!m || current?.name !== name) return false;
   data.models[data.models.findIndex(x => x.name === name)] = current = m;
   renderModel();
+  return m.age < 90e3;
+}
+
+// Кнопка «Обновить цены»: на главной берём последние цены с сервера, внутри модели спрашиваем источник заново
+async function refreshPrices(button, status, work) {
+  button.disabled = true;
+  button.textContent = "Обновляю…";
+  status.textContent = "";
+  const model = current?.name;
+  const ok = await work();
+  button.disabled = false;
+  button.textContent = "Обновить цены";
+  if (current?.name !== model) return; // успели перейти на другой экран
+  status.textContent = ok ? "Готово. Цены MRKT и Getgems обновляются отдельно, вручную."
+    : "Свежие цены сейчас не пришли, показываю прежние. Попробуйте через минуту.";
 }
 
 function openModel(slug, tile, withBackdrop = null) {
@@ -227,6 +242,7 @@ function openModel(slug, tile, withBackdrop = null) {
   $("title").textContent = current.name;
   $("tiername").textContent = `${APP.collection}, ${current.percent ? percentOf(current) : TIERS[current.tier].toLowerCase()}`;
   $("back").textContent = fromBackdrop ? `← Фон ${withBackdrop.name}` : "← Все модели";
+  $("refreshedmodel").textContent = "";
   renderModel();
   renderCalc();
   $("pick").value = withBackdrop?.name ?? "";
@@ -350,19 +366,22 @@ const getJson = async url => {
   return r.json();
 };
 async function load() {
+  let ok = true;
   try {
     data = await getJson(`${APP.api}/prices`);
   } catch {
+    ok = false;
     // Живой источник не ответил: при первом открытии берём запасную копию, если она есть
     if (!data && APP.fallback) data = await getJson(APP.fallback).catch(() => null);
     if (!data) $("updated").textContent = "Не удалось загрузить цены. Проверьте интернет и откройте приложение ещё раз.";
-    if (!data) return;
+    if (!data) return false;
   }
   renderHome();
   if (current) {
     current = data.models.find(m => m.slug === current.slug);
     renderModel(); // поля калькулятора не трогаем, чтобы не сбить ввод
   }
+  return ok;
 }
 
 for (const id of ["back", "backdropback"]) {
@@ -373,6 +392,8 @@ $("pick").replaceChildren(new Option("Любой фон", ""), ...[...BACKDROPS]
   .map(b => new Option(`${b.name}, ${percentOf(b)}`, b.name)));
 $("pick").onchange = pickBackdrop;
 $("search").oninput = renderBackdrops;
+$("refresh").onclick = () => refreshPrices($("refresh"), $("refreshed"), load);
+$("refreshmodel").onclick = () => refreshPrices($("refreshmodel"), $("refreshedmodel"), () => freshen(current.name));
 $("sweet").onclick = event => {
   const b = event.target.closest("button");
   if (!b) return;

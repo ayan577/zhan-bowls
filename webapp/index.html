@@ -90,6 +90,8 @@
   .tile .mark { position: absolute; top: 8px; right: 8px; z-index: 1; }
   .gap { display: block; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .all { display: block; width: 100%; min-height: 46px; margin-top: 16px; border-radius: 14px; background: var(--panel); font-weight: 600; }
+  .all:disabled { opacity: .6; cursor: default; }
+  .note:empty { display: none; }
   #sweetnote { display: flex; gap: 12px; align-items: flex-start; margin-top: 18px; padding: 14px 16px; background: var(--panel); border-radius: 16px; }
   #sweetnote b { display: block; width: fit-content; font-size: 18px; }
   #sweetnote small { margin-top: 6px; }
@@ -103,6 +105,8 @@
   <section id="home">
     <h1>ДИТЁ ВАЙБКОДА</h1>
     <p class="note" id="updated"></p>
+    <button class="all refresh" id="refresh">Обновить цены</button>
+    <p class="note" id="refreshed" role="status"></p>
     <div class="segments" id="view" role="group" aria-label="Что показать"></div>
     <div id="sweet"></div>
     <div id="tiers"></div>
@@ -132,6 +136,8 @@
     <h2>Фон</h2>
     <select id="pick" aria-label="Фон"></select>
     <div class="list" id="pair" hidden></div>
+    <button class="all refresh" id="refreshmodel">Обновить цены</button>
+    <p class="note" id="refreshedmodel" role="status"></p>
     <h2>Флор на маркетах, любой фон</h2>
     <div class="list" id="markets"></div>
     <h2>ТГ-шоп, любой фон</h2>
@@ -142,9 +148,9 @@
     <p class="note" id="feenote"></p>
   </section>
 </main>
-<script src="config.js?v=6"></script>
-<script src="backdrops.js?v=6"></script>
-<script src="calc.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<script src="config.js?v=7"></script>
+<script src="backdrops.js?v=7"></script>
+<script src="calc.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
