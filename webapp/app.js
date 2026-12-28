@@ -94,7 +94,7 @@ function renderSweet() {
     ["high", `Дороже ${SWEET.split} GRAM`, found.filter(x => x.s.first.price >= SWEET.split)],
     ["low", `Дешевле ${SWEET.split} GRAM`, found.filter(x => x.s.first.price < SWEET.split)],
   ];
-  const html = `<h2 class="tier rainbow">Сладость</h2><p class="note">У Portals видна только одна, самая дешёвая цена. Перед покупкой сверьте лоты на маркете.</p>` + groups.map(([key, title, list]) => {
+  const html = `<h2 class="tier rainbow">Сладость</h2>${data.telegramLive ? "" : `<p class="note warn">Лоты ТГ-шопа сейчас старые: новых и только что выставленных здесь может не быть.</p>`}<p class="note">У Portals видна только одна, самая дешёвая цена. Перед покупкой сверьте лоты на маркете.</p>` + groups.map(([key, title, list]) => {
     const shown = sweetOpen[key] ? list : list.slice(0, SWEET.preview);
     const tiles = shown.map(({ m, s }) => `<button class="tile ${m.tier}" data-slug="${m.slug}">${markOf(s)}${art(m)}<span class="name">${m.name}</span>
       ${m.percent ? `<span class="percent">${percentOf(m)}</span>` : ""}<span class="from">от ${show(s.first.price)}</span><span class="gap">следующая дороже на ${show(s.gap)}</span></button>`).join("");
