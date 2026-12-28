@@ -71,6 +71,39 @@ const paint = b => `background: radial-gradient(circle, ${b.center}, ${b.edge})`
 const art = (m, b) => `<span class="art"${b ? ` style="${paint(b)}"` : ""}><img src="img/${m.slug}.webp" alt="" width="512" height="512" loading="lazy"></span>`;
 const floor = m => Math.min(...Object.values(m.offers).filter(Boolean).map(o => o.price));
 
+// «Сладость»: самый дешёвый лот заметно дешевле следующего такой же модели. Пороги в GRAM.
+const SWEET = { one: 67, two: 100, split: 1000, preview: 6 };
+const sweetOpen = {};
+function sweetness(m) {
+  const seen = new Set();
+  // Один подарок бывает выставлен сразу на двух маркетах, считаем его один раз по меньшей цене
+  const lots = Object.entries(m.offers).filter(([, o]) => o)
+    .flatMap(([market, o]) => [o, ...(o.more ?? [])].map(l => ({ market, price: l.price, number: l.number })))
+    .sort((a, b) => a.price - b.price)
+    .filter(l => !l.number || (!seen.has(l.number) && seen.add(l.number)));
+  if (lots.length < 2) return null;
+  const gap = lots[1].price - lots[0].price;
+  return gap > SWEET.one ? { first: lots[0], next: lots[1], gap, mark: gap > SWEET.two ? "!!" : "!" } : null;
+}
+const markOf = s => `<span class="mark" role="img" aria-label="${s.mark === "!!" ? "Очень большая разница" : "Большая разница"}">${s.mark}</span>`;
+
+let sweetDrawn = "";
+function renderSweet() {
+  const found = data.models.map(m => ({ m, s: sweetness(m) })).filter(x => x.s).sort((a, b) => b.s.gap - a.s.gap);
+  const groups = [
+    ["high", `Дороже ${SWEET.split} GRAM`, found.filter(x => x.s.first.price >= SWEET.split)],
+    ["low", `Дешевле ${SWEET.split} GRAM`, found.filter(x => x.s.first.price < SWEET.split)],
+  ];
+  const html = `<h2 class="tier rainbow">Сладость</h2><p class="note">У Portals видна только одна, самая дешёвая цена. Перед покупкой сверьте лоты на маркете.</p>` + groups.map(([key, title, list]) => {
+    const shown = sweetOpen[key] ? list : list.slice(0, SWEET.preview);
+    const tiles = shown.map(({ m, s }) => `<button class="tile ${m.tier}" data-slug="${m.slug}">${markOf(s)}${art(m)}<span class="name">${m.name}</span>
+      ${m.percent ? `<span class="percent">${percentOf(m)}</span>` : ""}<span class="from">от ${show(s.first.price)}</span><span class="gap">следующая дороже на ${show(s.gap)}</span></button>`).join("");
+    return `<h3>${title}${list.length ? `: ${list.length}` : ""}</h3>` + (list.length ? `<div class="grid">${tiles}</div>` : `<p class="note">Сейчас таких нет.</p>`)
+      + (list.length > SWEET.preview ? `<button class="all" data-group="${key}">${sweetOpen[key] ? "Свернуть" : `Показать все ${list.length}`}</button>` : "");
+  }).join("");
+  if (html !== sweetDrawn) $("sweet").innerHTML = sweetDrawn = html; // без лишней перерисовки, чтобы картинки не мигали
+}
+
 function segments(id, items, active, pick) {
   $(id).replaceChildren(...items.map(([key, title]) => {
     const b = document.createElement("button");
@@ -82,6 +115,7 @@ function segments(id, items, active, pick) {
 }
 
 function renderHome() {
+  renderSweet();
   $("updated").textContent = `Обновлено ${when(data.updated)}. 1 GRAM = ${show(1, "USDT")} = ${rate("KZT") ? rate("KZT").toLocaleString("ru-RU", { maximumFractionDigits: 1 }) + " ₸" : "нет курса"}`;
   if (!$("tiers").children.length) {
     for (const [tier, title] of Object.entries(TIERS)) {
@@ -107,6 +141,11 @@ function renderHome() {
 }
 
 function renderModel() {
+  const s = sweetness(current);
+  $("sweetnote").hidden = !s;
+  if (s) $("sweetnote").innerHTML = `${markOf(s)}<span><b class="rainbow">Сладость</b>Самая дешёвая: ${show(s.first.price)}, ${FEES[s.first.market].title}.
+    Следующая: ${show(s.next.price)}, ${FEES[s.next.market].title}. Разница ${show(s.gap)}.
+    <small>${s.first.market === "portals" ? "У Portals видна только самая дешёвая цена, вторая там может быть почти такой же. " : ""}Перед покупкой откройте маркет и сверьте цены.</small></span>`;
   $("markets").innerHTML = ["mrkt", "portals", "getgems"].map(k => offerRow(k, current)).join("");
   $("tgshop").innerHTML = offerRow("telegram", current);
 }
@@ -253,9 +292,12 @@ function goBack() {
     scrollTo(0, backdropScroll);
     return;
   }
+  const slug = current?.slug;
   current = backdrop = lots = null;
   lotsRequest++;
   screen("home");
+  // Пока смотрели модель, «Сладость» могла перерисоваться
+  if (slug && !lastTile?.isConnected) lastTile = document.querySelector(`#sweet [data-slug="${slug}"], #tiers [data-slug="${slug}"]`);
   lastTile?.scrollIntoView({ block: "center" });
   lastTile?.focus({ preventScroll: true });
 }
@@ -263,7 +305,7 @@ function goBack() {
 function setView(v) {
   view = v;
   segments("view", [["models", "Модели"], ["backdrops", "Фоны"]], v, setView);
-  $("tiers").hidden = v !== "models";
+  $("tiers").hidden = $("sweet").hidden = v !== "models";
   $("backdrops").hidden = v !== "backdrops";
 }
 function renderBackdrops() {
@@ -317,6 +359,17 @@ $("pick").replaceChildren(new Option("Любой фон", ""), ...[...BACKDROPS]
   .map(b => new Option(`${b.name}, ${percentOf(b)}`, b.name)));
 $("pick").onchange = pickBackdrop;
 $("search").oninput = renderBackdrops;
+$("sweet").onclick = event => {
+  const b = event.target.closest("button");
+  if (!b) return;
+  if (b.dataset.slug) return openModel(b.dataset.slug, b);
+  const key = b.dataset.group;
+  sweetOpen[key] = !sweetOpen[key];
+  renderSweet();
+  const again = document.querySelector(`#sweet [data-group="${key}"]`);
+  again?.focus({ preventScroll: true });
+  if (!sweetOpen[key]) again?.scrollIntoView({ block: "center" });
+};
 $("backdrop").addEventListener("click", openLink);
 $("section").addEventListener("click", openLink);
 if (inTelegram) {
