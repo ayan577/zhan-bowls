@@ -22,10 +22,10 @@ MODELS = {
 
 # MRKT и Getgems без платного ключа API автоматически не читаются.
 # Это цены, снятые вручную с getgems.io; вместе с ними хранится время.
-SNAPSHOT_SEEN = "2026-12-28T05:55:00+00:00"
+SNAPSHOT_SEEN = "2026-12-28T06:53:00+00:00"
 SNAPSHOT = {
     "Sweet Elegance": {"mrkt": None, "getgems": None, "telegram": (180, 30740)},
-    "Soot Sprites": {"mrkt": (299.88, 5252), "getgems": None},
+    "Soot Sprites": {"mrkt": None, "getgems": None},
     "Royal Peacock": {"mrkt": (153, 19030), "getgems": (300, 91717)},
     "Lost Souls": {"mrkt": (452.88, 12736), "getgems": (300, 88936), "telegram": (500, 41413)},
     "Candy Dish": {"mrkt": (147.9, 2945), "getgems": None},

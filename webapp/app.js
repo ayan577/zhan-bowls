@@ -9,6 +9,8 @@ const FIELDS = {
 };
 const GETGEMS = "https://getgems.io/collection/EQAbgOgbx3V30umIajSOFFawIREVn-VrEW0DQLiTomP4QfJ4?filter=";
 
+const PRICES_URL = "https://zhan-bot.zhan0-bot.workers.dev/prices"; // обновляется каждую минуту
+
 const $ = id => document.getElementById(id);
 const tg = window.Telegram?.WebApp;
 const inTelegram = Boolean(tg?.initData);
@@ -179,14 +181,19 @@ function setCurrency(c) {
   renderHome();
   if (current) { renderModel(); renderCalc(); }
 }
+const getJson = async url => {
+  const r = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+};
 async function load() {
   try {
-    const r = await fetch(`prices.json?t=${Date.now()}`, { cache: "no-store" });
-    if (!r.ok) throw new Error(r.status);
-    data = await r.json();
+    data = await getJson(PRICES_URL);
   } catch {
+    // Живой источник не ответил: при первом открытии берём запасную копию
+    if (!data) data = await getJson("prices.json").catch(() => null);
     if (!data) $("updated").textContent = "Не удалось загрузить цены. Проверьте интернет и откройте приложение ещё раз.";
-    return;
+    if (!data) return;
   }
   renderHome();
   if (current) {
@@ -209,5 +216,5 @@ if (inTelegram) {
 }
 setCurrency(currency);
 load();
-setInterval(load, 60000);
+setInterval(load, 20000);
 document.addEventListener("visibilitychange", () => document.hidden || load());
