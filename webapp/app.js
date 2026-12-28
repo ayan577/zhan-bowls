@@ -151,17 +151,55 @@ function renderModel() {
   $("tgshop").innerHTML = offerRow("telegram", current);
 }
 
-// Ликвидность: оборот коллекции делим на флор модели плюс 25%
-const LIQUIDITY_EXTRA = 0.25;
+// Ликвидность: оборот делим на флор модели плюс 25%. Для модели берём оборот за неделю, для коллекции весь известный.
+const LIQUIDITY = { extra: 0.25, days: 7 };
+const DAY = 86400e3;
+const sales = {}; // продажи по названию модели: undefined ещё грузятся, null не пришли
+function weekSales({ at: now, list, truncated }) {
+  // Коллекция может быть моложе недели
+  const born = data.turnover ? Date.parse(`${data.turnover.from}T00:00:00Z`) : 0;
+  const start = Math.max(now - LIQUIDITY.days * DAY, born);
+  const all = list.map(([price, at]) => ({ price, at: Date.parse(at) }));
+  const recent = all.filter(x => x.at >= start);
+  const sum = recent.reduce((total, x) => total + x.price, 0);
+  const oldest = Math.min(...all.map(x => x.at));
+  const span = Math.max(now - oldest, 3600e3);
+  // Источник отдал не все продажи: считаем по темпу тех, что видны
+  const guess = truncated && oldest > start;
+  return { gram: guess ? sum * (now - start) / span : sum, count: recent.length, guess, span, whole: start > born,
+    last: all.length ? new Date(Math.max(...all.map(x => x.at))).toISOString() : null };
+}
+const scoreRow = (title, notes, score) => `<div class="offer"><span><b>${title}</b>${notes.map(n => `<small>${n}</small>`).join("")}</span><span><b class="score">${score}</b></span></div>`;
+const score = n => n.toLocaleString("ru-RU", { maximumFractionDigits: n < 10 ? 2 : 0 });
+const dayName = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
 function renderLiquidity() {
-  const min = floor(current), t = data.turnover;
-  const base = min * (1 + LIQUIDITY_EXTRA);
-  $("liquidity").hidden = !(t?.gram > 0 && Number.isFinite(min));
+  const min = floor(current), t = data.turnover, found = sales[current.name];
+  $("liquidity").hidden = !Number.isFinite(min);
   if ($("liquidity").hidden) return;
-  const n = t.gram / base;
-  const day = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
-  $("liquidity").innerHTML = `<div class="offer"><span><b>Ликвидность</b><small>Оборот коллекции: ${show(t.gram)}, ${t.from === t.to ? `за ${day(t.to)}` : `${day(t.from)} – ${day(t.to)}`}</small>
-    <small>Флор модели + 25%: ${show(base)}</small></span><span><b class="score">${n.toLocaleString("ru-RU", { maximumFractionDigits: n < 10 ? 2 : 0 })}</b></span></div>`;
+  const base = min * (1 + LIQUIDITY.extra);
+  let html;
+  if (!found) html = scoreRow("Ликвидность модели", [found === null ? "Источник продаж сейчас занят, сам попробую ещё раз." : "Считаю продажи…"], "");
+  else {
+    const w = weekSales(found);
+    const period = w.whole ? `за ${LIQUIDITY.days} дней` : `с ${dayName(t.from)}`;
+    const notes = [`Оборот модели ${period}: ${w.guess ? "≈ " : ""}${show(w.gram)}`];
+    if (w.guess) {
+      const hours = Math.round(w.span / 3600e3);
+      notes.push(`Посчитано по темпу: последние ${w.count} продаж за ${hours < 48 ? `${hours} ч` : `${Math.round(hours / 24)} дн.`}`);
+    } else notes.push(`Продаж: ${w.count}`);
+    notes.push(w.last ? `Последняя продажа: ${when(w.last)}` : "За 90 дней продаж не было");
+    html = scoreRow("Ликвидность модели", notes, `${w.guess ? "≈ " : ""}${score(w.gram / base)}`);
+  }
+  if (t?.gram > 0) html += scoreRow("Ликвидность коллекции",
+    [`Оборот коллекции: ${show(t.gram)}, ${t.from === t.to ? `за ${dayName(t.to)}` : `${dayName(t.from)} – ${dayName(t.to)}`}`], score(t.gram / base));
+  $("liquidity").innerHTML = html + `<div class="offer"><small>Оборот делю на флор модели + 25%: ${show(base)}</small></div>`;
+}
+async function loadSales(name, tries = 4) {
+  const found = await getJson(`${APP.api}/sales?${new URLSearchParams({ name })}`).catch(() => null);
+  sales[name] = found ?? sales[name] ?? null;
+  if (current?.name !== name) return;
+  renderLiquidity();
+  if (!found && tries > 1) setTimeout(() => current?.name === name && loadSales(name, tries - 1), 20e3);
 }
 
 function renderCalc() {
@@ -210,6 +248,7 @@ function screen(name) {
 
 // Общий обход доходит до модели раз в несколько минут, поэтому открытую обновляем сразу
 async function freshen(name) {
+  loadSales(name);
   const m = await getJson(`${APP.api}/model?${new URLSearchParams({ name })}`).catch(() => null);
   if (!m || current?.name !== name) return false;
   data.models[data.models.findIndex(x => x.name === name)] = current = m;
