@@ -257,7 +257,7 @@ async function freshen(name) {
 }
 
 // Кнопка «Обновить цены»: на главной берём последние цены с сервера, внутри модели спрашиваем источник заново
-async function refreshPrices(button, status, work) {
+async function refreshPrices(button, status, work, done) {
   button.disabled = true;
   button.textContent = "Обновляю…";
   status.textContent = "";
@@ -266,7 +266,7 @@ async function refreshPrices(button, status, work) {
   button.disabled = false;
   button.textContent = "Обновить цены";
   if (current?.name !== model) return; // успели перейти на другой экран
-  status.textContent = ok ? "Готово. Цены MRKT и Getgems обновляются отдельно, вручную."
+  status.textContent = ok ? done
     : "Свежие цены сейчас не пришли, показываю прежние. Попробуйте через минуту.";
 }
 
@@ -404,6 +404,14 @@ const getJson = async url => {
   if (!r.ok) throw new Error(r.status);
   return r.json();
 };
+async function refreshAll() {
+  const r = await fetch(`${APP.api}/refresh`, { method: "POST", cache: "no-store", signal: AbortSignal.timeout(40000) }).catch(() => null);
+  const fresh = r?.ok ? await r.json().catch(() => null) : null;
+  if (!fresh) { await load(); return false; }
+  data = fresh;
+  renderHome();
+  return fresh.refreshed > 0;
+}
 async function load() {
   let ok = true;
   try {
@@ -431,8 +439,10 @@ $("pick").replaceChildren(new Option("Любой фон", ""), ...[...BACKDROPS]
   .map(b => new Option(`${b.name}, ${percentOf(b)}`, b.name)));
 $("pick").onchange = pickBackdrop;
 $("search").oninput = renderBackdrops;
-$("refresh").onclick = () => refreshPrices($("refresh"), $("refreshed"), load);
-$("refreshmodel").onclick = () => refreshPrices($("refreshmodel"), $("refreshedmodel"), () => freshen(current.name));
+$("refresh").onclick = () => refreshPrices($("refresh"), $("refreshed"), refreshAll,
+  "Готово. Легендарные проверил на Portals сейчас, ТГ-маркет обновляется сам каждые 1–2 минуты. MRKT и Getgems пока вручную.");
+$("refreshmodel").onclick = () => refreshPrices($("refreshmodel"), $("refreshedmodel"), () => freshen(current.name),
+  "Готово: цена Portals свежая, ТГ-маркет обновляется сам каждые 1–2 минуты. MRKT и Getgems пока вручную.");
 $("sweet").onclick = event => {
   const b = event.target.closest("button");
   if (!b) return;
